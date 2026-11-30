@@ -5851,6 +5851,7 @@ function buildUnicornFromHorse(gltf,opts){
       g.rotation.set(-.35,0,sx*.35);
       root.add(glowSprite(0xfff3c4));
       attach('Torso3',[sx*.42,3.55,.6],root);wings.push({g:root,s:sx});}}
+  for(const f of flutter){const t=f.k==='t'?.6:.58;f.o.scale.x*=t;f.o.scale.z*=t;}
   return {root,bones,seat,horn,wings,flutter,eyes,glit};
 }
 
@@ -7272,23 +7273,23 @@ function updateRide(dt,inp,canMove){
   if(WD.H){const r=Math.hypot(P.x-WD.cx,P.z-WD.cz),lim=WD.R-10;if(r>lim){P.x=WD.cx+(P.x-WD.cx)/r*lim;P.z=WD.cz+(P.z-WD.cz)/r*lim;}}
   else{const r=Math.hypot(P.x,P.z-15);if(r>WD.R){P.x*=WD.R/r;}}
   P.coy=P.on?.12:P.coy-dt;P.buf=inp.jp?.15:P.buf-dt;
-  if(canMove&&P.buf>0&&P.coy>0){P.vy=14.5;P.on=false;P.coy=0;P.buf=0;P.dbl=true;sfx('jump');fxJump(P.x,P.y,P.z,false);fxDust(P.x,P.y,P.z,0xf3e3c8,true);play(rig,'Gallop_Jump',1.3,.15,true);}
-  else if(canMove&&inp.jp&&!P.on&&P.dbl){P.vy=14;P.dbl=false;P.buf=0;sfx('magic');fxJump(P.x,P.y+.4,P.z,true);burst(P.x,P.y+.6,P.z,RAIN,16,3);}
+  if(canMove&&P.buf>0&&P.coy>0){P.vy=14.5;P.on=false;P.coy=0;P.buf=0;P.dbl=true;P.air=3;sfx('jump');fxJump(P.x,P.y,P.z,false);fxDust(P.x,P.y,P.z,0xf3e3c8,true);play(rig,'Gallop_Jump',1.3,.15,true);}
+  else if(canMove&&inp.jp&&!P.on&&P.coy<=0&&(P.air==null?P.dbl:P.air>0)){P.vy=14;P.air=(P.air==null?1:P.air)-1;P.dbl=P.air>0;P.buf=0;sfx('magic');fxJump(P.x,P.y+.4,P.z,true);burst(P.x,P.y+.6,P.z,RAIN,16,3);}
   if(P.on)P.aim=null;
   let g=26;if(P.vy>0&&!inp.j&&!P.aim&&!P.flying)g=46;
   const wings=!!(P.wear||save.wear).wings&&canMove;
   P.flying=wings&&inp.j&&!P.on&&!P.aim&&!(P.dbl&&P.vy>8);
   if(P.flying){const above=P.y-Math.max(terrainAt(P.x,P.z),WD.waterY!==null?WD.waterY:-1e9);const tv=above<18?6.5:0;P.vy+=(tv-P.vy)*Math.min(1,dt*3)+g*dt;if(Math.random()<.5)trail(P.x-Math.sin(P.face)*1.2,P.y+1.4,P.z-Math.cos(P.face)*1.2,[0xffffff,0xffe7f3,0xfff3b0]);}
-  const glide=canMove&&inp.j&&!P.dbl&&P.vy<0&&!P.on&&!P.flying;P.glide=glide||(wings&&!P.on&&!inp.j&&P.vy<0);
+  const glide=canMove&&inp.j&&P.vy<0&&!P.on&&!P.flying;P.glide=glide||(wings&&!P.on&&!inp.j&&P.vy<0);
   const prevY=P.y;P.vy=Math.max(P.glide?(glide?-3.2:-5):-30,P.vy-g*dt);if(glide&&Math.random()<.4)trail(P.x,P.y+1,P.z,RAIN);P.y+=P.vy*dt;
   const gr=groundAt(P.x,P.z,Math.max(prevY,P.y)),gs=gSolid,wasOn=P.on,fall=P.vy;
-  P.on=false;if(P.vy<=0&&P.y<=gr){P.y=gr;P.vy=0;P.on=true;P.ground=gs;P.dbl=false;if(!wasOn&&fall<-7){P.land=Math.min(1,-fall/22);fxDust(P.x,P.y,P.z,0xf3e3c8,true);fxFlat(P.x,P.y+.08,P.z,0xfff3d0,2,.35);}}
+  P.on=false;if(P.vy<=0&&P.y<=gr){P.y=gr;P.vy=0;P.on=true;P.ground=gs;P.dbl=false;P.air=3;if(!wasOn&&fall<-7){P.land=Math.min(1,-fall/22);fxDust(P.x,P.y,P.z,0xf3e3c8,true);fxFlat(P.x,P.y+.08,P.z,0xfff3d0,2,.35);}}
   else if(P.on===false&&wasOn&&P.vy<=0&&P.y-gr<.6&&P.y>gr){P.y=gr;P.vy=0;P.on=true;}
   const wasWater=P.inWater;P.inWater=WD.waterY!==null&&WD.H&&P.on&&WD.H(P.x,P.z)<WD.waterY-.1&&!gs;
   if(P.inWater&&Math.hypot(P.vx,P.vz)>2&&Math.random()<.35)burst(P.x+(Math.random()-.5),WD.waterY+.1,P.z+(Math.random()-.5),[0xbfe9ff,0x8fd3ff],1,1.6);
   if(P.inWater&&!wasWater){sfx('splash');fxSplash(P.x,WD.waterY,P.z,true);}
   if(P.inWater){P._rip=(P._rip||0)-dt;const mv=Math.hypot(P.vx,P.vz);if(P._rip<=0){P._rip=mv>3?.16:.6;fxFlat(P.x-Math.sin(P.face)*.6,WD.waterY+.06,P.z-Math.cos(P.face)*.6,0xdff4ff,mv>3?3.2:2.2,1.1);if(mv>3)fxSplash(P.x+Math.sin(P.face)*.9,WD.waterY,P.z+Math.cos(P.face)*.9,false);}}
-  if(P.on){for(const s of springs)if(Math.hypot(P.x-s.x,P.z-s.z)<1.9&&Math.abs(P.y-s.y)<.35){P.vy=24;P.on=false;P.dbl=true;s.t=.35;sfx('boing');P.aim=S.filter(q=>q.one&&q.t==='box'&&!q.mover&&Math.hypot((q.x0+q.x1)/2-s.x,(q.z0+q.z1)/2-s.z)<16).sort((a,b)=>Math.hypot((a.x0+a.x1)/2-s.x,(a.z0+a.z1)/2-s.z)-Math.hypot((b.x0+b.x1)/2-s.x,(b.z0+b.z1)/2-s.z))[0]||null;if(P.aim){const tx=(P.aim.x0+P.aim.x1)/2,tz=(P.aim.z0+P.aim.z1)/2,h=P.aim.top-P.y,gg=26,disc=24*24-2*gg*h;const t=disc>0?(24+Math.sqrt(disc))/gg:1.6;P.vx=(tx-P.x)/t;P.vz=(tz-P.z)/t;P.face=Math.atan2(tx-P.x,tz-P.z);}play(rig,'Gallop_Jump',1,.15,true);}
+  if(P.on){for(const s of springs)if(Math.hypot(P.x-s.x,P.z-s.z)<1.9&&Math.abs(P.y-s.y)<.35){P.vy=24;P.on=false;P.dbl=true;P.air=3;s.t=.35;sfx('boing');P.aim=S.filter(q=>q.one&&q.t==='box'&&!q.mover&&Math.hypot((q.x0+q.x1)/2-s.x,(q.z0+q.z1)/2-s.z)<16).sort((a,b)=>Math.hypot((a.x0+a.x1)/2-s.x,(a.z0+a.z1)/2-s.z)-Math.hypot((b.x0+b.x1)/2-s.x,(b.z0+b.z1)/2-s.z))[0]||null;if(P.aim){const tx=(P.aim.x0+P.aim.x1)/2,tz=(P.aim.z0+P.aim.z1)/2,h=P.aim.top-P.y,gg=26,disc=24*24-2*gg*h;const t=disc>0?(24+Math.sqrt(disc))/gg:1.6;P.vx=(tx-P.x)/t;P.vz=(tz-P.z)/t;P.face=Math.atan2(tx-P.x,tz-P.z);}play(rig,'Gallop_Jump',1,.15,true);}
     let ok=!gs||!gs.one;for(const [ox,oz] of [[1,0],[-1,0],[0,1],[0,-1]])if(Math.abs(groundAt(P.x+ox,P.z+oz,P.y)-P.y)>.4)ok=false;
     if(ok)P.safe={x:P.x,y:P.y,z:P.z};}
   if(P.y<-12){sfx('oops');P.x=P.safe.x;P.y=P.safe.y+.05;P.z=P.safe.z;P.vx=P.vz=P.vy=0;P.blink=1.2;if(P===P1){dog.x=P.x-1;dog.z=P.z-1;dog.y=P.y;}}
