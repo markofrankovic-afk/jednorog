@@ -1,0 +1,21 @@
+#!/bin/bash
+# Provjera na emulatoru: igra se otvori bez mreže, klikne se kroz nju i slika zaslon.
+O=$PWD/izlaz; P=hr.mfdigital.jednorog
+adb shell svc wifi disable; adb shell svc data disable
+adb logcat -c
+# 1) verzija koja se instalira na tablet
+adb install -r $O/jednorog.apk
+adb shell am start -W -n $P.proba/$P.MainActivity > $O/start.txt
+sleep 25; adb exec-out screencap -p > $O/01-proba.png
+adb shell input keyevent BACK; sleep 1; adb exec-out screencap -p > $O/02-natrag.png
+adb shell am force-stop $P.proba
+# 2) razvojna verzija s pristupom igri iznutra
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -W -n $P.razvoj/$P.MainActivity
+sleep 20
+pip install -q websocket-client
+python3 android/proba.py $O $P.razvoj 2>&1 | tee $O/proba.txt
+adb logcat -d > $O/logcat.txt
+adb shell dumpsys package $P.proba | grep -A12 "permissions" > $O/dozvole.txt
+adb shell pm list packages | grep -i tts > $O/tts.txt
+exit 0

@@ -1,0 +1,48 @@
+name: APK
+on:
+  push:
+    branches: [android]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - run: python3 android/pripremi.py
+      - name: Izrada
+        run: cd android && gradle --no-daemon :app:assembleProba :app:assembleDebug :app:lintProba
+      - name: Priprema datoteka
+        run: |
+          mkdir -p izlaz
+          cp android/app/build/outputs/apk/proba/app-proba.apk izlaz/jednorog.apk
+          cp android/app/build/reports/lint-results-proba.txt izlaz/ || true
+          $ANDROID_HOME/build-tools/35.0.0/aapt2 dump badging izlaz/jednorog.apk > izlaz/badging.txt
+          $ANDROID_HOME/build-tools/35.0.0/apksigner verify --print-certs -v izlaz/jednorog.apk > izlaz/potpis.txt
+      - name: Ubrzanje emulatora
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Proba na emulatoru
+        uses: reactivecircus/android-emulator-runner@v2
+        continue-on-error: true
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash android/proba.sh
+      - name: Objava probne verzije
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view proba >/dev/null 2>&1 || gh release create proba --prerelease --target android --title "Probni APK" --notes "Probna verzija za Android. Nije za Google Play."
+          gh release upload proba izlaz/jednorog.apk --clobber
+          cd izlaz && tar czf ../provjera.tgz . --exclude='*.apk' && cd .. && gh release upload proba provjera.tgz --clobber

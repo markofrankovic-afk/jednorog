@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' }
+def broj = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+android {
+    namespace 'hr.mfdigital.jednorog'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'hr.mfdigital.jednorog'
+        minSdk 26
+        targetSdk 35
+        versionCode broj
+        versionName "0.1.$broj"
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    signingConfigs {
+        /* Probni ključ je javan i služi samo za obiteljsku probu. Za Google Play treba novi, tajni ključ. */
+        proba { storeFile file('../probni.p12'); storeType 'pkcs12'; storePassword 'probni'; keyAlias 'probni'; keyPassword 'probni' }
+    }
+    buildTypes {
+        proba { initWith release; applicationIdSuffix '.proba'; signingConfig signingConfigs.proba; debuggable false; minifyEnabled false }
+        debug { applicationIdSuffix '.razvoj'; signingConfig signingConfigs.proba }
+    }
+    lint { abortOnError false }
+    androidResources { noCompress 'mp3', 'webp' }
+}
