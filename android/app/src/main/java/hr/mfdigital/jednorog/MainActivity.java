@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
     private TextToSpeech tts;
     private volatile boolean ttsReady = false;
     private volatile boolean destroyed = false;
+    private volatile int voiceErrors = 0;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -197,8 +198,12 @@ public class MainActivity extends Activity {
         }
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override public void onStart(String id) { event(id, "start"); }
-            @Override public void onDone(String id) { event(id, "end"); }
-            @Override public void onError(String id) { event(id, "error"); }
+            @Override public void onDone(String id) { voiceErrors = 0; event(id, "end"); }
+            @Override public void onError(String id) {
+                event(id, "error");
+                /* jezik postoji, ali glas nije preuzet na uređaj */
+                if (++voiceErrors == 3) runOnUiThread(() -> { if (!destroyed) askForVoice(true); });
+            }
             @Override public void onStop(String id, boolean interrupted) { event(id, "end"); }
         });
         ttsReady = true;
@@ -210,7 +215,7 @@ public class MainActivity extends Activity {
         getPreferences(MODE_PRIVATE).edit().putBoolean("glasPitano", true).apply();
         new AlertDialog.Builder(this)
                 .setTitle("Hrvatski glas")
-                .setMessage("Igra čita naglas, ali na ovom uređaju nema hrvatskog glasa. Potreban je Google glas (Usluge govora od Googlea) s hrvatskim jezikom. Igra radi i bez njega.")
+                .setMessage("Igra čita naglas, ali hrvatski glas na ovom uređaju još nije spreman. U postavkama odaberite Google glas i preuzmite hrvatski jezik (treba internet, samo jednom). Igra radi i bez njega.")
                 .setPositiveButton("Postavke glasa", (d, w) -> {
                     try {
                         startActivity(missingData ? new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA) : new Intent("com.android.settings.TTS_SETTINGS"));

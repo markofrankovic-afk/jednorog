@@ -50,3 +50,12 @@ shot('nakon-natrag')
 sh('input keyevent HOME');time.sleep(2);T('u pozadini',ev("document.hidden+' '+document.visibilityState"))
 sh('am start -n '+P+'/hr.mfdigital.'+D+'.MainActivity');time.sleep(3);T('povratak',ev("document.hidden+' '+__J_()" if 0 else "''+document.hidden"));shot('povratak')
 back(1);sh('input keyevent BACK');time.sleep(2);T('izlaz',(sh('dumpsys activity activities | grep -m1 topResumedActivity') or '?')[-70:])
+
+# izlaz s naslova i glas kad uređaj ima mrežu (aplikacija je i dalje nema)
+sh('svc wifi enable; svc data enable; am force-stop '+P);time.sleep(12);sh('am start -W -n '+P+'/hr.mfdigital.'+D+'.MainActivity');time.sleep(25);W=con()
+for i in range(4):
+    T('glas uz mrežu',ev("new Promise(r=>{const t=performance.now(),u=new SpeechSynthesisUtterance('Bok, Leona! Idemo jahati.');u.onend=()=>r('kraj '+Math.round(performance.now()-t)+' ms');u.onerror=()=>r('nema glasa');speechSynthesis.speak(u);setTimeout(()=>r('istek'),15000)})"));time.sleep(8)
+shot('glas');T('poruka o glasu',sh('dumpsys window | grep mCurrentFocus'))
+T('na internet iz igre',ev("fetch('https://github.com/',{mode:'no-cors'}).then(r=>'PROŠLO '+r.type,e=>'ne može')"))
+sh('am force-stop '+P);sh('am start -W -n '+P+'/hr.mfdigital.'+D+'.MainActivity');time.sleep(15)
+sh('input keyevent BACK');time.sleep(.8);shot('izlaz-poruka');sh('input keyevent BACK');time.sleep(2);T('izlaz s naslova',(sh('dumpsys activity activities | grep -m1 topResumedActivity') or '?')[-80:])

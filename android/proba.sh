@@ -2,6 +2,7 @@
 # Provjera na emulatoru: igra se otvori bez mreže, klikne se kroz nju i slika zaslon.
 O=$PWD/izlaz; P=hr.mfdigital.jednorog
 adb shell svc wifi disable; adb shell svc data disable
+adb shell wm size 1340x800; adb shell wm density 213; sleep 3   # razlučivost Galaxy Taba A9
 adb logcat -c
 adb shell settings put secure immersive_mode_confirmations confirmed
 # 1) verzija koja se instalira na tablet
