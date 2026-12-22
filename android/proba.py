@@ -26,6 +26,8 @@ scr="JSON.stringify([document.body.dataset.scr,[...document.querySelectorAll('.s
 def gumb():
     ev("document.querySelector('[aria-label^=\"Prijenos\"]').click()");time.sleep(1);shot('prijenos');back();return ev("document.getElementById('prO').className")
 step('prijenos zatvoren tipkom natrag',gumb)
+T('fokus',sh('dumpsys window | grep mCurrentFocus'))
+T('izravno',ev("document.getElementById('prO').classList.contains('on')+' '+typeof __natrag+' '+__natrag()+' '+document.getElementById('prO').className"))
 if D=='jednorog':
     ev("localStorage.setItem('leonin-jednorog-v2',JSON.stringify({made:true,maxWorld:7,gems:900,stars:9,done:{0:1,1:1},friends:{0:3}}));location.reload()");time.sleep(12)
     ev("document.getElementById('bStart').click()");time.sleep(8);T('nakon Kreni',ev(scr));shot('stala')

@@ -3,6 +3,7 @@
 O=$PWD/izlaz; P=hr.mfdigital.jednorog
 adb shell svc wifi disable; adb shell svc data disable
 adb logcat -c
+adb shell settings put secure immersive_mode_confirmations confirmed
 # 1) verzija koja se instalira na tablet
 adb install -r $O/jednorog.apk
 adb shell am start -W -n $P.proba/$P.MainActivity > $O/start.txt
