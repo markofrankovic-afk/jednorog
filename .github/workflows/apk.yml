@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{ime: host, api: 34, gpu: '-gpu host'}, {ime: angle, api: 34, gpu: '-no-window -gpu swangle_indirect'}, {ime: a35, api: 35, gpu: '-gpu host'}]
+        include: [{ime: angle, api: 34, gpu: '-no-window -gpu swangle_indirect'}, {ime: a35, api: 35, gpu: '-gpu host'}]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

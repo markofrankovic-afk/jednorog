@@ -8,6 +8,9 @@ const S={get speaking(){return live.size>0;},pending:false,paused:false,getVoice
  cancel(){const l=[...live.values()];live.clear();A.stop();l.forEach(u=>{try{u.onend&&u.onend({});}catch(e){}});}};
 window.__tts=(id,e)=>{const u=live.get(id);if(!u)return;if(e!=='start')live.delete(id);const f=u['on'+e];if(f)try{f.call(u,{type:e});}catch(_){}};
 try{Object.defineProperty(window,'speechSynthesis',{value:S,configurable:true});Object.defineProperty(window,'SpeechSynthesisUtterance',{value:U,configurable:true,writable:true});}catch(e){}
+/* na mobitelu i tabletu uvijek vrijede kontrole za dodir, i kad je spojen miš ili tipkovnica */
+const mm=window.matchMedia.bind(window);window.matchMedia=q=>/^\(pointer:\s*coarse\)$/.test(q)?mm('all'):mm(q);
+document.addEventListener('DOMContentLoaded',()=>{const c=document.createElement('style');c.textContent='#ride.on .touch{display:block}#ride .keys{display:none}';document.head.appendChild(c);});
 /* kad se aplikacija ostavi u pozadini, glazba mora stati */
 const ctx=[],stao=new Set();for(const k of ['AudioContext','webkitAudioContext']){const C=window[k];if(C)window[k]=class extends C{constructor(...a){super(...a);ctx.push(this);}};}
 const media=new Set(),pl=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){media.add(this);return pl.apply(this,arguments);};
