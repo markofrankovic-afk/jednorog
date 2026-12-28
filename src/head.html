@@ -127,6 +127,12 @@ a.btn{text-decoration:none}
 @media (max-width:560px),(max-height:460px){.joy{width:124px;height:124px;background:rgba(74,44,107,.16);border-color:rgba(255,255,255,.55)}.knob{width:52px;height:52px;margin:-26px 0 0 -26px}.btnA{width:92px;height:92px;font-size:36px;background:rgba(255,111,165,.68)}#ride>.top{flex-wrap:nowrap;align-items:flex-start;gap:6px;left:10px;right:10px}#ride .pills{flex:1;min-width:0;flex-direction:row;flex-wrap:wrap;gap:5px}#ride>.top>div:last-child{flex:none}#ride .pill{font-size:14px;padding:2px 9px 2px 5px;gap:4px;background:rgba(255,255,255,.8)}#ride .pill svg{width:17px;height:17px}#ride #rWorld{display:none}#ride .place{font-size:34px}#ride>.top .btn{min-width:40px!important;min-height:40px!important;padding:2px 8px!important;font-size:14px!important;border-width:2px;border-radius:14px}#ride>.top .btn.cam{font-size:18px!important}}
 @media (max-width:560px) and (min-height:461px){#bStUp,#bGift{top:calc(env(safe-area-inset-top,0px) + 142px)}}
 body:not([data-scr=ride]) #toast{bottom:auto!important;top:calc(env(safe-area-inset-top,0px) + 84px)!important}
+#bDay{align-self:flex-start;pointer-events:auto;display:inline-flex;align-items:center;gap:6px;min-height:46px;padding:2px 14px 2px 10px;font-size:19px;background:#fff6d6;border-color:#ffd166}#bDay[hidden]{display:none}#bDay span{font-size:24px}#bDay.ok{background:#e2f9dc;border-color:#8fd98a}#bDay.pop{animation:gw 1.6s ease-in-out 3}
+@media (max-width:560px) and (min-height:461px){#bDay{position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 14px)}}
+#fps{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 1px);z-index:9000;background:rgba(40,20,60,.72);color:#fff;font:600 11px/1.3 system-ui,sans-serif;padding:3px 10px;border-radius:9px;pointer-events:none;white-space:nowrap}
+#cfgO{position:fixed;inset:0;z-index:8000;display:none;align-items:center;justify-content:center;background:rgba(60,30,80,.5);padding:12px}#cfgO.on{display:flex}
+.cfK{background:#fffaf6;border-radius:28px;padding:16px 18px;width:min(560px,96vw);max-height:94vh;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;box-shadow:0 12px 40px rgba(80,40,110,.35)}.cfK h2{grid-column:1/-1;margin:0;text-align:center;color:#4a2c6b;font-size:26px;line-height:1.1}
+.cfK button{font:800 19px "Baloo 2",system-ui,sans-serif;min-height:54px;border-radius:18px;border:4px solid #dccdea;background:#fff;color:#6a4a86;cursor:pointer;padding:4px 10px}.cfK button.ez{background:#e2f9dc;border-color:#8fd98a;color:#25632a}.cfK button[hidden]{display:none}#cfOk{grid-column:1/-1;background:#ff6fa5!important;border-color:#e0508a!important;color:#fff!important}.cfK button:focus-visible{outline:4px solid #7a4bd0;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -135,13 +141,15 @@ body:not([data-scr=ride]) #toast{bottom:auto!important;top:calc(env(safe-area-in
 <div id="vig"></div>
 <div class="loading" id="loading">Učitavam čarobnu akademiju…</div>
 
+<div id="fps" hidden></div>
+<div id="cfgO"><div class="cfK"><h2>Postavke</h2><button type="button" id="cfVoice"></button><button type="button" id="cfMus"></button><button type="button" id="cfVib"></button><button type="button" id="bGfx"></button><button type="button" id="cfFps"></button><button type="button" id="cfOk">Gotovo</button></div></div>
 <section class="screen on" id="sTitle">
   <div class="center">
     <div class="big outline">Leonin jednorog</div>
     <div class="mid outline">Čarobna akademija jednoroga</div>
     <div class="hint" id="titleHint">Pritisni A za početak</div>
     <button class="btn pinkb" id="bStart" type="button">Kreni!</button>
-    <div style="display:flex;gap:8px;margin-top:6px"><button class="btn cam voiceBtn" type="button">🔊</button><button class="btn cam" id="bGfx" type="button" style="font-size:17px">✨ Grafika</button></div>
+    <div style="display:flex;gap:8px;margin-top:6px"><button class="btn cam voiceBtn" type="button">🔊</button><button class="btn cam cfgBtn" type="button" aria-label="Postavke">⚙️</button></div>
   </div>
 </section>
 
@@ -162,8 +170,9 @@ body:not([data-scr=ride]) #toast{bottom:auto!important;top:calc(env(safe-area-in
     <div style="display:flex;flex-direction:column;gap:6px">
       <div class="uname outline" id="stName">Iskrica</div>
       <div class="hearts" id="hearts"></div>
+      <button class="btn" id="bDay" type="button"></button>
     </div>
-    <div style="display:flex;gap:8px;align-items:center"><button class="btn cam voiceBtn" type="button">🔊</button><button class="btn cam" id="bGlam" type="button">✨</button><button class="btn cam" id="bPhotoS" type="button" aria-label="Slikaj">📷</button><div class="pill"><span class="gemIcon"></span><span id="stGems">0</span></div></div>
+    <div style="display:flex;gap:8px;align-items:center"><button class="btn cam cfgBtn" type="button" aria-label="Postavke">⚙️</button><button class="btn cam" id="bGlam" type="button">✨</button><button class="btn cam" id="bPhotoS" type="button" aria-label="Slikaj">📷</button><div class="pill"><span class="gemIcon"></span><span id="stGems">0</span></div></div>
   </div>
   <div class="bottom">
     <div class="msg outline" id="stMsg"></div>
