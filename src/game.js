@@ -55,6 +55,7 @@ const GFX_KEY='leonin-jednorog-gfx';let GFXON=(()=>{try{const v=localStorage.get
 let raysP=null,gradeP=null,composer=null,rpass=null,bloom=null,fxP={s:.35,t:.9,r:.45};
 const PERF_KEY='leonin-jednorog-perf';let PERF=(()=>{try{const v=localStorage.getItem(PERF_KEY);return v===null?2:+v;}catch(e){return 2;}})();
 const PRMAX=()=>PERF>=2?1.6:PERF===1?1.2:1.0;
+let RSC=1;/* oštrina: 1 = puna, .6 = najmanja */const PRX=()=>Math.min(window.devicePixelRatio||1,PRMAX())*RSC;
 function setupFX(){composer=null;if(!GFXON||!THREE.EffectComposer||!THREE.UnrealBloomPass)return;
   try{const pr=renderer.getPixelRatio(),W=Math.floor(innerWidth*pr),H=Math.floor(innerHeight*pr);
     const rt=PERF>=2&&renderer.capabilities.isWebGL2&&THREE.WebGLMultisampleRenderTarget?new THREE.WebGLMultisampleRenderTarget(W,H,{format:THREE.RGBAFormat}):undefined;
@@ -73,16 +74,20 @@ function setupFX(){composer=null;if(!GFXON||!THREE.EffectComposer||!THREE.Unreal
         gl_FragColor=vec4(clamp(r,0.,1.),c.a);}`});composer.addPass(grade);gradeP=grade;if(raysP)grade.uniforms.tR.value=raysP.tex;
     composer.setPixelRatio(pr);composer.setSize(innerWidth,innerHeight);}catch(e){composer=null;}}
 function fxTune(s,t,r=.45){fxP={s,t,r};if(bloom){bloom.strength=s;bloom.threshold=t;bloom.radius=r;bloom.enabled=s>0;}}
-function applyPerf(){const pr=Math.min(window.devicePixelRatio||1,PRMAX());if(!duo){renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight);}setupFX();
+function applyPerf(){BATCH.fr=0;const pr=PRX();if(!duo){renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight);}setupFX();
   const sh=PERF>=1;if(renderer.shadowMap.enabled!==sh){renderer.shadowMap.enabled=sh;scene.traverse(o=>{if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true);}});}
   if(sh){const ms=PERF>=2&&!LOWQ?2048:1024;if(sun.shadow.mapSize.x!==ms){sun.shadow.mapSize.set(ms,ms);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}}
   if(PERF<1&&LUSH){for(const sl of LUSH.slots){sl.im.visible=false;sl.fl.visible=false;}LUSH=null;LUSHU.on.value=0;}else if(PERF<2&&LUSH_RAD>2){LUSH_RAD=2;LUSHU.fa.value=9;LUSHU.fb.value=15;}
   if(PERF<2)world.traverse(o=>{if(o.isMesh&&o.material.userData&&o.material.userData.old)o.material=o.material.userData.old;});if(PERF<1)scene.environment=null;for(const c of FTCARDS)c.visible=PERF>=1;for(const k in FTM){if(FTM[k].color&&!k.endsWith('c')&&k!=='trunkk')FTM[k].color.setScalar(PERF>=1?1:1.3);}
   try{localStorage.setItem(PERF_KEY,String(PERF));}catch(e){}}
-const perfMon={t:0,n:0,last:0,warm:0};
-function perfTick(){const now=performance.now();if(mode!=='ride'||!GFXON||PERF<=0){perfMon.last=0;perfMon.warm=0;return;}
-  if(perfMon.last){const ft=now-perfMon.last;perfMon.warm+=ft;if(perfMon.warm>2500&&ft<1500){perfMon.t+=ft;perfMon.n++;}}perfMon.last=now;
-  if(perfMon.t>=4000&&perfMon.n>=8){const avg=perfMon.t/perfMon.n;perfMon.t=0;perfMon.n=0;if(avg>(PERF>=2?24:29)){PERF--;applyPerf();perfMon.warm=0;}}}
+const perfMon={t:0,n:0,last:0,warm:0,from:0,bad:0,good:0,ups:0};
+function setRes(v){RSC=Math.max(.6,Math.min(1,v));if(duo)return;renderer.setPixelRatio(PRX());if(composer){composer.setPixelRatio(PRX());composer.setSize(innerWidth,innerHeight);}}
+/* kad zapne: prvo se smanjuje oštrina, a tek ako to ne pomogne, gase se efekti */
+function perfTick(){const m=perfMon,now=performance.now();if(mode!=='ride'||!GFXON||PERF<=0){m.last=0;m.warm=0;return;}
+  if(m.last){const ft=now-m.last;m.warm+=ft;if(m.warm>2500&&ft<400){m.t+=ft;m.n++;}}m.last=now;
+  if(m.t<1500||m.n<8)return;const avg=m.t/m.n,T=m.t;m.t=0;m.n=0;const lim=PERF>=2?21:27;
+  if(avg>lim){m.good=0;m.bad=m.from&&avg>m.from*.96?m.bad+1:0;m.from=avg;m.warm=1500;if(RSC>.61&&m.bad<2){setRes(RSC-.14);return;}m.bad=0;m.from=0;PERF--;RSC=PERF>0?.86:1;applyPerf();m.warm=0;}
+  else{m.from=0;m.bad=0;if(avg<17.6&&RSC<1&&m.ups<2){m.good+=T;if(m.good>15000){m.good=0;m.ups++;setRes(RSC+.14);}}}}
 function draw(){if(STBTW&&mode!=='fly'&&mode!=='ride'){const tt=performance.now()/1000;for(const m of STBTW){if(!m.parent){STBTW=null;break;}m.position.y=m.userData.y0+Math.sin(tt*.6+m.userData.tw)*.35;const k=.5+.5*Math.sin(tt*2.2+m.userData.tw*3);m.scale.setScalar(.1+.2*k);}}syncLeonas();perfTick();fxUpdate();moodTick();animateStableFx(performance.now()/1000);if(gradeP){gradeP.uniforms.gk.value=th&&(th.sea||th.night)?0:1;const pr=renderer.getPixelRatio();gradeP.uniforms.res.value.set(innerWidth*pr,innerHeight*pr);gradeP.uniforms.tilt.value=PERF<2?0:mode==='ride'?1:.55;const gr=GRADES[gradeKey()],gu=gradeP.uniforms;gu.sh.value.set(...gr[0]);gu.hi.value.set(...gr[1]);gu.sat.value=gr[2]*(glamOn()?1.1:1);gu.con.value=gr[3];gu.vig.value=gr[4];gu.warm.value.set(1,1,1);if(raysP&&!duo){sunRays(camera);gu.rk.value=RAYP.z;gu.rc.value.copy(VF.vfSC.value);}else gu.rk.value=0;}if(mode==='ride')lushUpdate();else lushCenters.length=0;if(composer&&!duo){rpass.camera=camera;composer.render();}else renderer.render(scene,camera);}
 function setGfx(on){GFXON=on;try{localStorage.setItem(GFX_KEY,on?'1':'0');}catch(e){}setupFX();document.body.classList.toggle('gfx',on);}
 const OUTM={};function outlineMat(skin){const k=skin?'s':'m';if(OUTM[k])return OUTM[k];const m=new THREE.MeshBasicMaterial({color:0x3d2457,side:THREE.BackSide,skinning:!!skin});
@@ -103,7 +108,7 @@ function addOutline(root){if(true)return root;const list=[];root.traverse(o=>{if
     else{q=new THREE.Mesh(o.geometry,outlineMat(false));o.add(q);}
     q.userData.isOutline=true;q.castShadow=false;q.receiveShadow=false;q.renderOrder=-0.5;}
   return root;}
-resize();addEventListener('resize',resize);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,PRMAX()));renderer.setSize(innerWidth,innerHeight);setupFX();document.body.classList.toggle('gfx',GFXON);
+resize();addEventListener('resize',resize);renderer.setPixelRatio(PRX());renderer.setSize(innerWidth,innerHeight);setupFX();document.body.classList.toggle('gfx',GFXON);
 $('bGfx').textContent=GFXON?'✨ Grafika: lijepa':'⚡ Grafika: brza';$('bGfx').onclick=()=>{if(!GFXON){try{localStorage.setItem(PERF_KEY,'2');}catch(e){}}setGfx(!GFXON);location.reload();};
 const hemi=new THREE.HemisphereLight(0xffffff,0xb48ad8,0.75);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffffff,0.7);sun.position.set(30,60,-20);scene.add(sun);
@@ -181,7 +186,8 @@ function bScan(){const W=BATCH.wait;W.clear();
     if(o.isInstancedMesh){if(!o.userData.bat&&o.count>=24&&o.instanceMatrix.usage===THREE.StaticDrawUsage&&!o.parent.userData.dyn&&o.parent===world){o.userData.bat=1;const n=o.count,g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();
         const c=g.boundingSphere.center,src=o.instanceMatrix.array.slice(),cs=o.instanceColor?o.instanceColor.array.slice():null,B=new Float32Array(n*4),m=new THREE.Matrix4(),v=new THREE.Vector3();
         for(let i=0;i<n;i++){m.fromArray(src,i*16);v.copy(c).applyMatrix4(m);B[i*4]=v.x;B[i*4+1]=v.y;B[i*4+2]=v.z;B[i*4+3]=g.boundingSphere.radius*m.getMaxScaleOnAxis()+.5;}
-        {let mr=0;for(let i=0;i<n;i++)mr=Math.max(mr,B[i*4+3]);if(mr>1.6)o.layers.enable(2);if(g===G.sph&&mr<1.1)o.geometry=mr<.8?lowSph:midSph;}o.frustumCulled=false;BATCH.ims.push({o,n,src,cs,B,last:-1,sum:0});}return;}
+        {let mr=0;for(let i=0;i<n;i++)mr=Math.max(mr,B[i*4+3]);if(mr>1.6)o.layers.enable(2);if(g===G.sph&&mr<1.1)o.geometry=mr<.8?lowSph:midSph;}o.frustumCulled=false;let o2=null;if(o.userData.lod){o2=new THREE.InstancedMesh(o.userData.lod,o.material,n);o2.instanceMatrix.setUsage(THREE.DynamicDrawUsage);if(cs){o2.setColorAt(0,_WHITE);o2.instanceColor.setUsage(THREE.DynamicDrawUsage);}o2.castShadow=false;o2.receiveShadow=false;o2.frustumCulled=false;o2.layers.mask=o.layers.mask;o2.count=0;o2.visible=false;world.add(o2);}
+        BATCH.ims.push({o,o2,n,src,cs,B,last:-1,sum:0,far:new Uint8Array(n)});}return;}
     if(o.isSkinnedMesh||o.userData.nobatch||o.renderOrder||o.customDepthMaterial||o.morphTargetInfluences)return;const s=bSig(o.material);if(s===null)return;
     const k=gKey(o.geometry)+'|'+s+'|'+(o.castShadow?1:0)+(o.receiveShadow?1:0);const g=BATCH.groups.get(k);if(g){bAdd(g,o);return;}let l=W.get(k);if(!l)W.set(k,l=[]);l.push(o);});
   for(const [k,l] of W){if(l.length<3)continue;const m0=l[0].material,tint=bSig(m0)[0]!=='u';let mat=m0;if(tint){mat=m0.clone();mat.color.set(0xffffff);}const geo=l[0].geometry;if(!geo.boundingSphere)geo.computeBoundingSphere();
@@ -206,9 +212,13 @@ function bUpdate(cam,all){if(BATCH.world!==world)bReset();if(BATCH.fr++%24===0||
       else{A.set(e,n*16);if(C){const q=o.material.color;C[n*3]=q.r;C[n*3+1]=q.g;C[n*3+2]=q.b;}n++;}}
     for(const [im,k] of [[g.im,n],[g.lo,nl]]){if(!im)continue;im.count=k;im.visible=k>0;if(k){im.instanceMatrix.updateRange.count=k*16;im.instanceMatrix.needsUpdate=true;if(im.instanceColor){im.instanceColor.updateRange.count=k*3;im.instanceColor.needsUpdate=true;}}}}
   /* drveće i grmlje: crta se samo ono što se vidi ili baca sjenu u kadar */
-  for(const q of BATCH.ims){const o=q.o,A=o.instanceMatrix.array,C=q.cs?o.instanceColor.array:null,B=q.B;let n=0,h=0;for(let i=0;i<q.n;i++){const j=i*4;if(!all&&!bSees(B[j],B[j+1],B[j+2],B[j+3],tx,tz,sh&&o.castShadow))continue;h=(h*31+i+1)|0;BIX[n++]=i;}
-    if(h===q.sum&&n===q.last)continue;q.sum=h;q.last=n;for(let k=0;k<n;k++){const i=BIX[k]*16;for(let t=0;t<16;t++)A[k*16+t]=q.src[i+t];if(C){const i3=BIX[k]*3;C[k*3]=q.cs[i3];C[k*3+1]=q.cs[i3+1];C[k*3+2]=q.cs[i3+2];}}
-    o.count=n;o.instanceMatrix.updateRange.count=n*16;o.instanceMatrix.needsUpdate=true;if(C){o.instanceColor.updateRange.count=n*3;o.instanceColor.needsUpdate=true;}}}
+  for(const q of BATCH.ims){const o=q.o,o2=q.o2,B=q.B;let n=0,m=0,h=0;for(let i=0;i<q.n;i++){const j=i*4,x=B[j],y=B[j+1],z=B[j+2];if(!all&&!bSees(x,y,z,B[j+3],tx,tz,sh&&o.castShadow))continue;
+      if(o2){/* LOD: daleko stablo ima jednostavniji model; mala razlika u udaljenosti sprječava treperenje */const d=(x-cx)*(x-cx)+(y-cy)*(y-cy)+(z-cz)*(z-cz),L0=q.far[i]?LODD-2.5:LODD+2.5;const f=!all&&d>L0*L0&&(x-tx)*(x-tx)+(z-tz)*(z-tz)>1100?1:0;q.far[i]=f;if(f){h=(h*31+i+7919)|0;BIF[m++]=i;continue;}}
+      h=(h*31+i+1)|0;BIX[n++]=i;}
+    if(o2){o2.visible=o.visible&&m>0;if(o2.material!==o.material)o2.material=o.material;}if(h===q.sum&&n+m===q.last)continue;q.sum=h;q.last=n+m;bPut(o,q,BIX,n);if(o2)bPut(o2,q,BIF,m);}}
+const LODD=LOWQ?40:62,BIF=new Int32Array(60000);
+function bPut(o,q,X,n){const A=o.instanceMatrix.array,C=q.cs?o.instanceColor.array:null;for(let k=0;k<n;k++){const i=X[k]*16;for(let t=0;t<16;t++)A[k*16+t]=q.src[i+t];if(C){const i3=X[k]*3;C[k*3]=q.cs[i3];C[k*3+1]=q.cs[i3+1];C[k*3+2]=q.cs[i3+2];}}
+  o.count=n;o.instanceMatrix.updateRange.count=n*16;o.instanceMatrix.needsUpdate=true;if(C){o.instanceColor.updateRange.count=n*3;o.instanceColor.needsUpdate=true;}}
 const BIX=new Int32Array(60000);
 const SPR={list:[],im:[null,null],cap:0};const sprGeo=new THREE.PlaneGeometry(1,1);
 function sprMat(fog){const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,uniforms:{map:{value:glowTex},fg:{value:new THREE.Vector2(1,0)}},
@@ -264,9 +274,10 @@ function refRender(cam){REF.u.uRK.value=0;if(!GFXON||PERF<2||duo||mode==='fly'||
   try{renderer.setRenderTarget(REF.rt);renderer.clear();_render(scene,c);}finally{renderer.setRenderTarget(rt0);renderer.shadowMap.autoUpdate=sa;VF.vfCam.value.copy(vp);REF.busy=false;for(const o of hid)o.visible=true;}}
 
 /* --- jedno mjesto prije svakog crtanja --- */
-const _render=renderer.render.bind(renderer);
+let shF=0;const _render=renderer.render.bind(renderer);
 renderer.render=function(s,c){if(s!==scene||REF.busy)return _render(s,c);scene.updateMatrixWorld();if(!c.parent)c.updateMatrixWorld();c.matrixWorldInverse.copy(c.matrixWorld).invert();VF.vfCam.value.setFromMatrixPosition(c.matrixWorld);VF.vfT.value=windU.value;
-  if(BATCH.on)bUpdate(c,false);refRender(c);_render(s,c);};
+  if(BATCH.on)bUpdate(c,false);const sm=renderer.shadowMap;if(duo){sm.autoUpdate=true;refRender(c);_render(s,c);return;}
+  sm.autoUpdate=false;sm.needsUpdate=false;refRender(c);/* sjene se pamte i računaju svaku drugu sličicu, u štali svaku treću */if(BATCH.fr<8||shF%(mode==='ride'||mode==='fly'?2:3)===0)sm.needsUpdate=true;shF++;_render(s,c);};
 
 /* --- ugođaj svijeta: boja magle, sunce i kolor grading --- */
 const GRADES={/* sjene, svjetla, zasićenost, kontrast, rub */
@@ -810,7 +821,7 @@ const GEMC=[0xff6fa5,0x8ecae6,0xc77dff,0xffd166,0x7ed9c4];
 function blobGeo(r,detail,seed,flatY=1){const g=new THREE.IcosahedronGeometry(r,detail);const p=g.attributes.position;
   for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);const k=1+(hash2(x*3+seed,z*3+y*2)-.5)*.28;p.setXYZ(i,x*k,y*k*flatY,z*k);}
   g.computeVertexNormals();return g;}
-function puffGeo(r,seed,flatY=1,amp=.16){const g=new THREE.SphereGeometry(r,22,16);const p=g.attributes.position;
+function puffGeo(r,seed,flatY=1,amp=.16,sw=22,sh=16){const g=new THREE.SphereGeometry(r,sw,sh);const p=g.attributes.position;
   for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);const n=vnoise(x*1.7+seed,z*1.7+y*1.3)*.6+vnoise(x*3.3+seed*2,y*3.1+z)*.4;const k=1+(n-.5)*amp*2;p.setXYZ(i,x*k,y*k*flatY,z*k);}
   g.computeVertexNormals();return g;}
 const TREEG=GFXON?{
@@ -870,13 +881,15 @@ function branchyTrunk(seed){const r=mulberry(seed),parts=[];const t=new THREE.Cy
   for(let i=0;i<3;i++){const b=new THREE.CylinderGeometry(.05,.11,1.3,6);b.translate(0,.65,0);const m=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(.9+r()*.3,i*2.1+r(),0,'YXZ'));b.applyMatrix4(m);b.translate(0,1.9+r()*.5,0);parts.push(tint(b,1));}
   const root=new THREE.ConeGeometry(.55,.5,10);root.translate(0,.2,0);parts.push(tint(root,.9));return mergeG(parts);}
 const FTREE=GFXON?(()=>{const LOBES=[[0,3.05,0,1.55,LOWQ?110:160],[.95,2.6,.5,1.1,LOWQ?60:85],[-.8,3.6,-.35,.95,LOWQ?50:72],[-.55,2.55,.75,.9,LOWQ?42:60]];
-  const core=mergeG(LOBES.map(([x,y,z,R],i)=>{const g=puffGeo(R*.7,i*3+1,.9);g.translate(x,y,z);return tint(g,(pp,k)=>.7+.2*Math.max(0,(pp.getY(k)-y)/R));}));
+  const core=mergeG(LOBES.map(([x,y,z,R],i)=>{const g=puffGeo(R*.7,i*3+1,.9,.16,14,10);g.translate(x,y,z);return tint(g,(pp,k)=>.7+.2*Math.max(0,(pp.getY(k)-y)/R));}));
+  const coreL=mergeG(LOBES.map(([x,y,z,R],i)=>{const g=puffGeo(R*.78,i*3+1,.9,.16,7,5);g.translate(x,y,z);return tint(g,(pp,k)=>.78+.2*Math.max(0,(pp.getY(k)-y)/R));}));
+  const cardsL=mergeG(LOBES.map(([x,y,z,R,n],i)=>leafCards(x,y,z,R,Math.round(n*.3),11+i*7,R*1.05)));
   const cards=mergeG(LOBES.map(([x,y,z,R,n],i)=>leafCards(x,y,z,R,n,11+i*7,R*.66)));
-  const pc=[],pcore=[];[[2.0,1.75,1.5],[3.05,1.35,1.25],[4.0,1.0,1.0],[4.85,.65,.8],[5.5,.35,.55]].forEach(([y,R,h],i)=>{const c=new THREE.ConeGeometry(R*.8,h*1.2,14);c.translate(0,y,0);pcore.push(tint(c,(pp,k)=>.55+.15*((pp.getY(k)-y)/h+.5)));
+  const pc=[],pcore=[],pcL=[],pcoreL=[];[[2.0,1.75,1.5],[3.05,1.35,1.25],[4.0,1.0,1.0],[4.85,.65,.8],[5.5,.35,.55]].forEach(([y,R,h],i)=>{const c=new THREE.ConeGeometry(R*.8,h*1.2,14);c.translate(0,y,0);pcore.push(tint(c,(pp,k)=>.55+.15*((pp.getY(k)-y)/h+.5)));const c2=new THREE.ConeGeometry(R*.92,h*1.25,7);c2.translate(0,y,0);pcoreL.push(tint(c2,(pp,k)=>.62+.18*((pp.getY(k)-y)/h+.5)));
     const r=mulberry(500+i),n=LOWQ?14:20;for(let k=0;k<n;k++){const ang=k/n*6.283+r()*.3,len=R*1.05,w=R*.75;const g=new THREE.PlaneGeometry(w,len);g.translate(0,len/2,0);
       g.applyMatrix4(new THREE.Matrix4().makeRotationX(-Math.PI/2+.55+r()*.2));g.applyMatrix4(new THREE.Matrix4().makeRotationY(-ang+Math.PI/2));g.translate(0,y+h*.35,0);
-      const pn=g.attributes.normal;for(let j=0;j<pn.count;j++){const vx=g.attributes.position.getX(j),vz=g.attributes.position.getZ(j),l=Math.hypot(vx,vz)||1;pn.setXYZ(j,vx/l*.6,.8,vz/l*.6);}pc.push(tint(g,.85+r()*.25));}});
-  return {trunk:branchyTrunk(3),core,cards,pcore:mergeG(pcore),pcards:mergeG(pc)};})():null;
+      const pn=g.attributes.normal;for(let j=0;j<pn.count;j++){const vx=g.attributes.position.getX(j),vz=g.attributes.position.getZ(j),l=Math.hypot(vx,vz)||1;pn.setXYZ(j,vx/l*.6,.8,vz/l*.6);}const tg=tint(g,.85+r()*.25);pc.push(tg);if(k%2===0){const g2=tg.clone(),p2=g2.attributes.position,am=-ang+Math.PI/2,ux=Math.cos(am),uz=-Math.sin(am);for(let j=0;j<p2.count;j++){const d=p2.getX(j)*ux+p2.getZ(j)*uz;p2.setX(j,p2.getX(j)+ux*d*.75);p2.setZ(j,p2.getZ(j)+uz*d*.75);}pcL.push(g2);}}});
+  const tl=new THREE.CylinderGeometry(.17,.42,2.6,5,1);tl.translate(0,1.25,0);return {trunk:branchyTrunk(3),core,cards,pcore:mergeG(pcore),pcards:mergeG(pc),L:{trunk:mergeG([tint(tl,1)]),core:coreL,cards:cardsL,pcore:mergeG(pcoreL),pcards:mergeG(pcL)}};})():null;
 const FTM={};function ftMat(kind,cards){const k=kind+(cards?'c':'k');if(FTM[k])return FTM[k];
   const m=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:cards?THREE.DoubleSide:THREE.FrontSide,map:cards?leafTex(kind==='pine'?'pine':''):null,alphaTest:cards?.5:0});if(cards&&GFXON)m.alphaToCoverage=true;
   m.onBeforeCompile=sh=>{sh.uniforms.uTime=windU;sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat ix=instanceMatrix[3][0],iz=instanceMatrix[3][2];float hk=max(0.,position.y-1.6);float gs=sin(uTime*1.1+ix*.05)*.5+.8;transformed.x+=sin(uTime*1.3+ix*.21+iz*.13)*.06*hk*gs;transformed.z+=cos(uTime*1.1+iz*.19)*.045*hk*gs;'+(cards?'transformed+=normal*sin(uTime*4.2+position.x*3.1+position.y*2.3+ix)*.035;':'')+'\n#endif').replace('#include <project_vertex>','#include <project_vertex>\nvec4 tw=modelMatrix*instanceMatrix*vec4(transformed,1.0);vTW=tw.xyz;');sh.vertexShader='varying vec3 vTW;\n'+sh.vertexShader;
@@ -884,11 +897,12 @@ const FTM={};function ftMat(kind,cards){const k=kind+(cards?'c':'k');if(FTM[k])r
   return FTM[k]=m;}
 function leafDepth(kind){const k='d'+kind;if(FTM[k])return FTM[k];return FTM[k]=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:leafTex(kind==='pine'?'pine':''),alphaTest:.5,side:THREE.DoubleSide});}
 let FTCARDS=[];
+function lodI(k,mt,list,cast){const im=instanced(FTREE[k],mt,list,cast);im.userData.lod=FTREE.L[k];return im;}
 function plantFluffy(list,kind){const F=FTREE;const trunkC=kind==='pine'?0x7a5238:0x9c6b4f;
-  instanced(F.trunk,ftMat('trunk',false),list.map(t=>Object.assign({},t,{c:trunkC})));
-  if(kind==='pine'){instanced(F.pcore,ftMat('pine',false),list);const im=instanced(F.pcards,ftMat('pine',true),list);im.customDepthMaterial=leafDepth('pine');FTCARDS.push(im);
-    if(th&&th.snow){const sn=list.map(t=>Object.assign({},t,{y:t.y+.06*t.s,s:t.s*1.02,c:0xffffff}));const s2=instanced(F.pcards,ftMat('pine',true),sn,false);s2.scale&&0;}}
-  else{instanced(F.core,ftMat('round',false),list);const im=FTCARDS[FTCARDS.push(instanced(F.cards,ftMat('round',true),list.map(t=>Object.assign({},t,{c:new THREE.Color(t.c).offsetHSL(0,.02,.03).getHex()}))))-1];im.customDepthMaterial=leafDepth('round');}
+  lodI('trunk',ftMat('trunk',false),list.map(t=>Object.assign({},t,{c:trunkC})));
+  if(kind==='pine'){lodI('pcore',ftMat('pine',false),list);const im=lodI('pcards',ftMat('pine',true),list);im.customDepthMaterial=leafDepth('pine');FTCARDS.push(im);
+    if(th&&th.snow){const sn=list.map(t=>Object.assign({},t,{y:t.y+.06*t.s,s:t.s*1.02,c:0xffffff}));const s2=lodI('pcards',ftMat('pine',true),sn,false);s2.scale&&0;}}
+  else{lodI('core',ftMat('round',false),list);const im=FTCARDS[FTCARDS.push(lodI('cards',ftMat('round',true),list.map(t=>Object.assign({},t,{c:new THREE.Color(t.c).offsetHSL(0,.02,.03).getHex()}))))-1];im.customDepthMaterial=leafDepth('round');}
   contactShadows(list,2.8);for(const t of list)S.push({t:'cyl',x:t.x,z:t.z,r:.5*t.s,top:t.y+60,bottom:t.y-2,tall:true});}
 function plantTrees(list,kind,leaf){
   if(!list.length)return;
@@ -1615,7 +1629,13 @@ const SFX={
   heart:()=>[659,784,988].forEach((f,i)=>tone(f,f,.16,'sine',.08,i*.08)),
   win:()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,f,.22,'triangle',.1,i*.12)),
   click:()=>tone(660,880,.06,'triangle',.05)};
-const sfx=n=>{try{SFX[n]();}catch(e){}};
+/* kratka, blaga vibracija; u pregledniku tek nakon prvog dodira */
+const VIBK='leonin-jednorog-vibracija';let vibOn=true;try{vibOn=localStorage.getItem(VIBK)!=='0';}catch(e){}
+const vibCan=()=>typeof navigator.vibrate==='function'&&matchMedia('(pointer:coarse)').matches;
+function buzz(p){if(!vibOn||!vibCan()||document.hidden)return;const u=navigator.userActivation;if(u&&!u.hasBeenActive)return;try{navigator.vibrate(p);}catch(e){}}
+function setVib(on){vibOn=on;try{localStorage.setItem(VIBK,on?'1':'0');}catch(e){}}
+const BZ={bonk:28,boing:18,ring:[12,40,12],found:[14,40,18],boost:20,win:[18,60,18,60,28],oops:22};
+const sfx=n=>{if(BZ[n]&&mode!=='title')buzz(BZ[n]);try{SFX[n]();}catch(e){}};
 
 /* ---------- Croatian voice: reads the on-screen texts aloud ---------- */
 const VOICE_KEY='leonin-jednorog-glas';let voiceOn=true;try{voiceOn=localStorage.getItem(VOICE_KEY)!=='0';}catch(e){}
@@ -1990,7 +2010,7 @@ function placeP2(x,z,face){const Q=C2.P;Object.assign(Q,newP());Q.wear={wings:sa
   C2.camYaw=face;C2.camPos.set(x-Math.sin(face)*12,Q.y+6,z-Math.cos(face)*12);C2.camLook.set(x,Q.y+1.5,z);}
 function endDuo(){if(!duo)return;duo=false;keepCtx();useCtx(C1);
   if(C2.rig){C2.rig.wrap.parent&&C2.rig.wrap.parent.remove(C2.rig.wrap);C2.rig=null;}C2.uShadow.visible=false;C2.arrow.visible=false;$('duoHud').hidden=true;$('keysTxt').textContent=KEYS_TXT;
-  renderer.setScissorTest(false);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,PRMAX()));renderer.setSize(innerWidth,innerHeight);applyView();}
+  renderer.setScissorTest(false);renderer.setPixelRatio(PRX());renderer.setSize(innerWidth,innerHeight);applyView();}
 function startDuoRide(i){startRide(i);setupDuo();const f=P1.face,nx=Math.cos(f),nz=-Math.sin(f);placeP2(P1.x+nx*3,P1.z+nz*3,f);P1.x-=nx*1;P1.z-=nz*1;
   $('rWorld').textContent=`${th.name} · za dvoje`;banner(`Svijet ${i+1}`,th.name,'Jašite zajedno do dvorca!');duoHud();}
 function startDuoRace(ri){startRace(ri,true);setupDuo();const s0=WD.at(WD.s0||0),nx=Math.cos(s0.ry),nz=-Math.sin(s0.ry);
@@ -2126,7 +2146,7 @@ function updateRide(dt,inp,canMove){
   if(WD.H){const r=Math.hypot(P.x-WD.cx,P.z-WD.cz),lim=WD.R-10;if(r>lim){P.x=WD.cx+(P.x-WD.cx)/r*lim;P.z=WD.cz+(P.z-WD.cz)/r*lim;}}
   else{const r=Math.hypot(P.x,P.z-15);if(r>WD.R){P.x*=WD.R/r;}}
   P.coy=P.on?.12:P.coy-dt;P.buf=inp.jp?.15:P.buf-dt;
-  if(canMove&&P.buf>0&&P.coy>0){P.vy=14.5*(P.sj>0?1.4:1);P.on=false;P.coy=0;P.buf=0;P.dbl=true;P.air=3;sfx('jump');fxJump(P.x,P.y,P.z,false);fxDust(P.x,P.y,P.z,0xf3e3c8,true);play(rig,'Gallop_Jump',1.3,.15,true);}
+  if(canMove&&P.buf>0&&P.coy>0){P.vy=14.5*(P.sj>0?1.4:1);P.on=false;P.coy=0;P.buf=0;P.dbl=true;P.air=3;sfx('jump');dayHit('jump');fxJump(P.x,P.y,P.z,false);fxDust(P.x,P.y,P.z,0xf3e3c8,true);play(rig,'Gallop_Jump',1.3,.15,true);}
   else if(canMove&&inp.jp&&!P.on&&P.coy<=0&&(P.air==null?P.dbl:P.air>0)){P.vy=14*(P.sj>0?1.3:1);P.air=(P.air==null?1:P.air)-1;P.dbl=P.air>0;P.buf=0;sfx('magic');fxJump(P.x,P.y+.4,P.z,true);burst(P.x,P.y+.6,P.z,RAIN,16,3);}
   if(P.on)P.aim=null;
   let g=26;if(P.vy>0&&!inp.j&&!P.aim&&!P.flying)g=46;
@@ -2136,7 +2156,7 @@ function updateRide(dt,inp,canMove){
   const glide=canMove&&inp.j&&P.vy<0&&!P.on&&!P.flying;P.glide=glide||(wings&&!P.on&&!inp.j&&P.vy<0);
   const prevY=P.y;P.vy=Math.max(P.glide?(glide?-3.2:-5):-30,P.vy-g*dt);if(glide&&Math.random()<.4)trail(P.x,P.y+1,P.z,RAIN);P.y+=P.vy*dt;
   const gr=groundAt(P.x,P.z,Math.max(prevY,P.y)),gs=gSolid,wasOn=P.on,fall=P.vy;
-  P.on=false;if(P.vy<=0&&P.y<=gr){P.y=gr;P.vy=0;P.on=true;P.ground=gs;P.dbl=false;P.air=3;if(!wasOn&&fall<-7){P.land=Math.min(1,-fall/22);fxDust(P.x,P.y,P.z,0xf3e3c8,true);fxFlat(P.x,P.y+.08,P.z,0xfff3d0,2,.35);}}
+  P.on=false;if(P.vy<=0&&P.y<=gr){P.y=gr;P.vy=0;P.on=true;P.ground=gs;P.dbl=false;P.air=3;if(!wasOn&&fall<-7){if(fall<-13)buzz(12);P.land=Math.min(1,-fall/22);fxDust(P.x,P.y,P.z,0xf3e3c8,true);fxFlat(P.x,P.y+.08,P.z,0xfff3d0,2,.35);}}
   else if(P.on===false&&wasOn&&P.vy<=0&&P.y-gr<.6&&P.y>gr){P.y=gr;P.vy=0;P.on=true;}
   const wasWater=P.inWater;P.inWater=WD.waterY!==null&&WD.H&&P.on&&WD.H(P.x,P.z)<WD.waterY-.1&&!gs;
   if(P.inWater&&Math.hypot(P.vx,P.vz)>2&&Math.random()<.35)burst(P.x+(Math.random()-.5),WD.waterY+.1,P.z+(Math.random()-.5),[0xbfe9ff,0x8fd3ff],1,1.6);
@@ -2148,14 +2168,14 @@ function updateRide(dt,inp,canMove){
   if(P.y<-12){sfx('oops');P.x=P.safe.x;P.y=P.safe.y+.05;P.z=P.safe.z;P.vx=P.vz=P.vy=0;P.blink=1.2;if(P===P1){dog.x=P.x-1;dog.z=P.z-1;dog.y=P.y;}}
   for(const w of sweepers){const d=Math.hypot(P.x-w.x,P.z-w.z);
     if(d<w.r+R&&P.y<w.g.position.y+w.r-.3&&P.bonk<=0&&!(P.ground&&P.ground.bridge)){const n=d>.01?1/d:1;P.vx=(P.x-w.x)*n*8;P.vz=(P.z-w.z)*n*8;P.vy=7;P.on=false;P.bonk=.45;P.blink=.6;sfx('bonk');}}
-  for(const it of gems){if(it.got)continue;if(Math.hypot(it.x-P.x,it.z-P.z)<1.5&&Math.abs(it.y-(P.y+1.4))<1.7){it.got=true;world.remove(it.m);ridesGems++;sfx('gem');P.cheer=1;fxGem(it.x,it.y,it.z,it.c||0xff8fc8);burst(it.x,it.y,it.z,[0xffffff,GEMC[0],GEMC[1]],6,3);updRideHud();}}
+  for(const it of gems){if(it.got)continue;if(Math.hypot(it.x-P.x,it.z-P.z)<1.5&&Math.abs(it.y-(P.y+1.4))<1.7){it.got=true;world.remove(it.m);ridesGems++;sfx('gem');dayHit('gem');P.cheer=1;fxGem(it.x,it.y,it.z,it.c||0xff8fc8);burst(it.x,it.y,it.z,[0xffffff,GEMC[0],GEMC[1]],6,3);updRideHud();}}
   const cy=P.y+1.8;
   for(const r of rings){if(r.got)continue;const dx=P.x-r.x,dz=P.z-r.z,ax=Math.sin(r.ry),az=Math.cos(r.ry);const along=dx*ax+dz*az,side=dx*az-dz*ax;
     if(Math.abs(along)<1.2&&Math.hypot(side,cy-r.y)<1.7){r.got=true;ridesGems+=5;sfx('ring');P.cheer=1.6;fxGem(r.x,r.y,r.z,0xffd166);fxGem(r.x,r.y,r.z,0xff8fc8);burst(r.x,r.y,r.z,[0xffd166,0xfff3b0,0xffffff],24,5);world.remove(r.g);
       banner('+5','Zvjezdani prsten!','',true,true);setTimeout(()=>{if(rideState==='play')banner('','','',false);},900);}}
   if(!isRace)powerTick(dt);
   for(const b of boosts){if(Math.hypot(P.x-b.x,P.z-b.z)<2.2&&P.boost<=0.3){P.boost=1.6;sfx('boost');burst(P.x,P.y+.5,P.z,RAIN,14,4);}}
-  for(const f of foals){if(f.found)continue;if(Math.hypot(P.x-f.x,P.z-f.z)<3){f.found=true;noteFriend();world.remove(f.beacon);sfx('found');burst(f.x,f.y+1.5,f.z,[0xff6fa5,0xffd166,0xffffff],30,5);
+  for(const f of foals){if(f.found)continue;if(Math.hypot(P.x-f.x,P.z-f.z)<3){f.found=true;noteFriend();dayHit('foal');world.remove(f.beacon);sfx('found');burst(f.x,f.y+1.5,f.z,[0xff6fa5,0xffd166,0xffffff],30,5);
     const n=foals.filter(q=>q.found).length;banner(`${n} / ${foals.length}`,n<foals.length?'Pronašla si malog jednoroga!':'Svi mali jednorozi su s tobom!','',true,true);
     setTimeout(()=>{if(rideState==='play')banner('','','',false);},1500);updRideHud();}}
 }
@@ -2748,8 +2768,8 @@ function dGem(x,y,z){const c=GEMC[FLY.dg.length%GEMC.length];const m=put(G.gem,d
 function flyGemHud(){if(FLY&&FLY.hud&&FLY.hud.gem)FLY.hud.gem.textContent=FLY.gemT?`${FLY.gemN} / ${FLY.gemT}`:String(FLY.gemN);}
 function flyGemsUpd(h,dt){const R=FLY.kind==='canyon'?3.6:4.4;
   for(const it of FLY.dg){if(it.got)continue;it.m.rotation.y+=dt*2;it.m.position.y=it.y+Math.sin(time*2.5+it.ph)*.25;
-    if(Math.hypot(it.x-h.x,it.y-h.y,it.z-h.z)<R){it.got=true;world.remove(it.m);FLY.gemN++;save.gems++;sfx('gem');flyBurst(it.x,it.y,it.z,[0xffffff,it.c],8,5);flyGemHud();}}
-  if(FLY.kind==='world'){for(const it of gems){if(it.got)continue;if(Math.hypot(it.x-h.x,it.y-h.y,it.z-h.z)<4.2){it.got=true;world.remove(it.m);FLY.gemN++;save.gems++;sfx('gem');flyBurst(it.x,it.y,it.z,[0xffffff,it.c||0xff8fc8],8,5);flyGemHud();}}}}
+    if(Math.hypot(it.x-h.x,it.y-h.y,it.z-h.z)<R){it.got=true;world.remove(it.m);FLY.gemN++;save.gems++;sfx('gem');dayHit('gem');flyBurst(it.x,it.y,it.z,[0xffffff,it.c],8,5);flyGemHud();}}
+  if(FLY.kind==='world'){for(const it of gems){if(it.got)continue;if(Math.hypot(it.x-h.x,it.y-h.y,it.z-h.z)<4.2){it.got=true;world.remove(it.m);FLY.gemN++;save.gems++;sfx('gem');dayHit('gem');flyBurst(it.x,it.y,it.z,[0xffffff,it.c||0xff8fc8],8,5);flyGemHud();}}}}
 
 /* ---------- oprema na zmaju ---------- */
 function dragonAcc(D,sk,acc,club){if(!acc)return;const b=D.b,h=D.head;const S=(x,y,z,rx,ry,rz,c,p)=>put(G.sph,dmat(c),x,y,z,rx,ry,rz,p||b);
@@ -3177,7 +3197,7 @@ function questTick(dt){if(!Q||mode!=='ride'||duo)return;const near=(o,r,h=4)=>Ma
     if(pl&&near(it,2.6)){it.got=true;Q.got++;world.remove(it.m);world.remove(it.beam);sfx('found');burst(it.x,it.y+1,it.z,RAIN,24,4);if(Q.sleigh)sleighLoad(Q.got-1);if(Q.got>=Q.n){Q.st='back';qBanner('Bravo!',`Imaš sve! Sada idi do: ${Q.q.n}.`,3200);}else say(`${Q.got} od ${Q.n}`,true);questHud();}}
   const B=Q.b;if(B&&Q.st!=='done'){if(!B.on){B.m.rotation.y=Math.atan2(P.x-B.x,P.z-B.z);B.m.position.y=B.y+Math.abs(Math.sin(time*4))*.18;tgt=B;if(pl&&near(B,3)){B.on=true;Q.st='back';world.remove(B.beam);sfx('found');burst(B.x,B.y+1,B.z,RAIN,24,4);qBanner('Pronašla si!',`Sada idi polako do: ${Q.q.n}.`,3200);questHud();}}
     else{const tx=P.x-Math.sin(P.face)*2.6,tz=P.z-Math.cos(P.face)*2.6,dx=tx-B.x,dz=tz-B.z,d=Math.hypot(dx,dz);if(d>25){B.x=tx;B.z=tz;}const v=Math.min(d*3.2,17);if(d>.15){B.x+=dx/d*v*dt;B.z+=dz/d*v*dt;B.face=Math.atan2(dx,dz);}const gy=groundAt(B.x,B.z,B.y+1.2);B.y+=((gy>-8?gy:P.y)-B.y)*Math.min(1,dt*8);B.m.position.set(B.x,B.y+(d>.6?Math.abs(Math.sin(time*10))*.25:0),B.z);B.m.rotation.y=B.face;}}
-  if(Q.st==='back'){tgt=Q;if(pl&&near(Q,5)){Q.st='done';Q.mk.visible=false;tgt=null;save.q[levelIdx]=(save.q[levelIdx]||0)+1;save.qn=(save.qn||0)+1;ridesGems+=30;if(Q.g.userData.nose)Q.g.userData.nose.visible=true;if(B){B.m.position.set(Q.x+1.6,Q.y,Q.z+.6);}
+  if(Q.st==='back'){tgt=Q;if(pl&&near(Q,5)){Q.st='done';Q.mk.visible=false;tgt=null;save.q[levelIdx]=(save.q[levelIdx]||0)+1;save.qn=(save.qn||0)+1;dayHit('quest');ridesGems+=30;if(Q.g.userData.nose)Q.g.userData.nose.visible=true;if(B){B.m.position.set(Q.x+1.6,Q.y,Q.z+.6);}
       if(Q.sleigh)sleighDrop();store();sfx('win');burst(Q.x,Q.y+3,Q.z,RAIN,60,6);qBanner(Q.q.n,`${Q.q.k} +30 dragulja`,4600);questHud();}}
   if(pl&&tgt){arrow.visible=true;arrow.position.set(P.x,P.y+.15,P.z);arrow.rotation.y=Math.atan2(tgt.x-P.x,tgt.z-P.z);}}
 
@@ -3297,6 +3317,78 @@ function leonaHat(L,o){if(!o||o.hat!=='bozicna')return L;try{L.updateMatrixWorld
 function modeTick(dt){xTick();if(mode==='foals')foalTick(dt);if(mode==='room')roomTick();}
 function modeCam(dt){const port=camera.aspect<1,low=innerHeight<=460;let tp,tl;if(mode==='foals'){const s=FO&&FO.rig?FO.rig.scale:.3;tp=low?new THREE.Vector3(1.9,1.4+s*1.6,5):new THREE.Vector3(.9,1.7+s*2,port?7.6:5.4);tl=low?new THREE.Vector3(2.1,.5+s,0):new THREE.Vector3(.7,port?-.3:.15+s,0);}else{tp=port?new THREE.Vector3(0,9.5,14):low?new THREE.Vector3(0,9.4,12.6):new THREE.Vector3(0,7.6,10.8);tl=new THREE.Vector3(0,port?-1.6:low?-2:-.9,port?1.4:low?1.6:.7);}
   const k=Math.min(1,dt*3);camPos.lerp(tp,k);camLook.lerp(tl,k);camera.position.copy(camPos);camera.lookAt(camLook);}
+
+/* ================= Osjećaj igre, glazba, dnevni zadatak, postavke ================= */
+/* --- Squash & Stretch: opruga koja jednoroga rastegne u skoku i spljošti pri doskoku --- */
+function sqTick(p,rg,dt){if(p._r!==rg){p._r=rg;p.sq=p.sv=0;}const w=rg.wrap;dt=Math.min(dt,.034);
+  if(p._on===undefined){p._on=p.on;p._vy=p.vy;}
+  if(p.vy-p._vy>8&&!p.on)p.sv+=3.4;                       /* odskok */
+  if(p.on&&!p._on&&p._vy<-6)p.sv-=Math.min(4.4,-p._vy*.22);  /* doskok */
+  p._on=p.on;p._vy=p.vy;for(let i=0;i<2;i++){p.sv+=(-p.sq*210-p.sv*17)*dt*.5;p.sq+=p.sv*dt*.5;}
+  p.sq=Math.max(-.13,Math.min(.13,p.sq));const q=Math.abs(p.sq)<.0008?0:p.sq;w.scale.set(1-q*.5,1+q,1-q*.5);}
+{const _ar=animateRide;animateRide=function(dt){_ar(dt);sqTick(P,rig,dt);};}
+{const _es=enterStable;enterStable=function(){_es();if(rig)rig.wrap.scale.set(1,1,1);dayOpen();};}
+
+/* --- glazba u slojevima: podloga svira uvijek, bas i ritam dolaze u galopu, svjetlucanje u letu --- */
+const MKEY='leonin-jednorog-glazba';const MUS={on:true,bus:null,L:{},next:0,k:0,key:'',nb:null,lv:{pad:1,mel:0,bas:0,dru:0,spa:0},cur:null};try{MUS.on=localStorage.getItem(MKEY)!=='0';}catch(e){}
+const MW=[[60,100,0],[62,104,0],[65,88,0],[57,86,1],[64,90,0],[62,102,0],[57,80,1],[59,84,1],[60,108,0],[60,102,0],[62,92,0],[65,104,0]];
+const MCH=[[[0,4,7],[7,11,14],[9,12,16],[5,9,12],[0,4,7],[9,12,16],[5,9,12],[7,11,14]],[[0,3,7],[8,12,15],[3,7,10],[10,14,17],[0,3,7],[5,8,12],[8,12,15],[10,14,17]]],MSC=[[0,2,4,7,9],[0,3,5,7,10]];
+function musInit(c){const m=MUS;m.ctx=c;m.bus=c.createGain();m.bus.gain.value=0;const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5200;m.bus.connect(lp);lp.connect(c.destination);m.L={};m.cur={};for(const k in m.lv){const g=c.createGain();g.gain.value=0;g.connect(m.bus);m.L[k]=g;m.cur[k]=0;}
+  const n=Math.floor(c.sampleRate*.2),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);let s=7;for(let i=0;i<n;i++){s=(s*16807)%2147483647;d[i]=s/1073741824-1;}m.nb=b;m.next=c.currentTime+.1;m.k=0;}
+function mNote(l,midi,t,d,type,v,a=.008){const c=MUS.ctx,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=440*Math.pow(2,(midi-69)/12);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0004,t+d);o.connect(g);g.connect(MUS.L[l]);o.start(t);o.stop(t+d+.02);}
+function mHit(t,v){const c=MUS.ctx,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=MUS.nb;f.type='highpass';f.frequency.value=4200;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0004,t+.06);s.connect(f);f.connect(g);g.connect(MUS.L.dru);s.start(t);s.stop(t+.08);}
+function mKick(t,v){const c=MUS.ctx,o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(52,t+.1);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0004,t+.16);o.connect(g);g.connect(MUS.L.dru);o.start(t);o.stop(t+.18);}
+/* što se u igri događa -> koliko se čuje koji sloj */
+function musWant(){const v=MUS.lv;v.pad=1;v.mel=.75;v.bas=0;v.dru=0;v.spa=0;
+  if(mode==='ride'){const sp=Math.hypot(P1.vx,P1.vz);v.bas=sp>1?.7:.3;if(sp>6){v.bas=1;v.dru=.75;}if(isRace){v.bas=v.dru=1;}if(P1.boost>0)v.dru=v.spa=1;if(!P1.on&&(P1.flying||P1.glide)){v.spa=1;v.dru=.2;v.bas=.5;}if(rideState==='win'||rideState==='finish'){v.mel=1;v.spa=.8;}}
+  else if(mode==='fly'){v.spa=1;v.bas=.7;v.dru=.4;}return v;}
+function musStep16(){const m=MUS,wi=mode==='ride'||mode==='fly'?levelIdx||0:0,W0=mode==='cave'?MW[7]:mode==='ride'||mode==='fly'?MW[wi%MW.length]:[60,84,0],q=60/(W0[1]*(isRace&&mode==='ride'?1.12:1))/4,root=W0[0],mi=W0[2];
+  const k=m.k,t=m.next,s=k%16,bar=(k>>4)%8,ch=MCH[mi][bar],sc=MSC[mi],vs=m.lv;
+  if(s===0){for(const x of ch)mNote('pad',root+x-(x>9?12:0),t,q*17,'triangle',.02,q*2.5);}
+  if(s%2===0){const ph=(k>>6)%4===2?1:0,r=mulberry(wi*131+17+ph*977+(k%64>>1)*31)(),r2=mulberry(wi*57+5+ph*311+(k%64>>1)*13)();
+    if(s%8===0||r<(s%4===0?.62:.26)){const near=ch[Math.floor(r2*3)]%12,pick=s%8===0?near:sc[Math.floor(r2*5)];const n=root+12+pick+(r>.55?0:pick<5?12:0);mNote('mel',n,t,q*5,'sine',.045);mNote('mel',n+12,t,q*2.5,'sine',.012);}}
+  if(vs.bas>.05||m.cur.bas>.05){if(s===0||s===6||s===8||s===14)mNote('bas',root-24+(s===6||s===14?ch[2]%12:ch[0]%12),t,q*3.4,'triangle',.075);}
+  if(vs.dru>.05||m.cur.dru>.05){if(s%8===0)mKick(t,.08);if(s%8===4)mKick(t,.036);if(s%4!==1)mHit(t,s%4===2?.03:.014);}   /* ritam galopa: ta-ta-tam */
+  if(vs.spa>.05||m.cur.spa>.05){if(s%2===1||s%4===0){const x=ch[(k>>1)%3];mNote('spa',root+24+x%12+((k>>2)%2?12:0),t,q*3,'sine',.014);}}
+  m.next+=q;m.k++;}
+function musTick(){if(!ac)return;const m=MUS;if(!m.bus)musInit(ac);if(ac.state!=='running')return;const now=ac.currentTime,talk=TTS&&TTS.speaking;const vol=m.on&&!muted&&!document.hidden&&mode!=='loading'?(talk?.6:1.8):0;
+  m.bus.gain.setTargetAtTime(vol,now,talk?.12:.5);if(!vol&&m.bus.gain.value<.01){m.next=now+.1;return;}
+  const v=musWant();for(const k in v){m.cur[k]+=(v[k]-m.cur[k])*.25;m.L[k].gain.setTargetAtTime(v[k],now,v[k]>m.L[k].gain.value?.35:.9);}
+  if(m.next<now)m.next=now+.05;let n=0;while(m.next<now+.32&&n++<12)musStep16();}
+setInterval(()=>{try{musTick();}catch(e){}},110);
+document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend();else ac.resume();});
+function setMus(on){MUS.on=on;try{localStorage.setItem(MKEY,on?'1':'0');}catch(e){}}
+
+/* --- dnevni zadatak: jedan dan, jedan mali zadatak; ništa se ne gubi ako se preskoči --- */
+const DAYT=[{id:'gem',e:'💎',n:20,t:'Skupi 20 dragulja'},{id:'castle',e:'🏰',n:1,t:'Dojaši do dvorca'},{id:'jump',e:'☁️',n:15,t:'Skoči 15 puta'},{id:'foal',e:'🦄',n:2,t:'Pronađi 2 mala jednoroga'},
+  {id:'care',e:'💗',n:2,t:'Njeguj jednoroga 2 puta'},{id:'race',e:'🏁',n:1,t:'Odjuri jednu utrku'},{id:'quest',e:'🤝',n:1,t:'Pomozi jednom prijatelju dok jašeš'}];
+const DAYG=40;let daySaid='';
+function dayNow(){const d=xNow(),k=dkey(d);if(!save.day||save.day.k!==k){const n=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);save.day={k,i:(n*3)%DAYT.length,c:0,done:0};}return save.day;}
+function dayBtn(){const s=dayNow(),q=DAYT[s.i%DAYT.length],b=$('bDay');b.innerHTML=s.done?'<span>☀️</span><b>✔</b>':`<span>${q.e}</span><b>${Math.min(s.c,q.n)} / ${q.n}</b>`;b.classList.toggle('ok',!!s.done);b.setAttribute('aria-label',`Zadatak za danas: ${q.t}`);}
+function dayHit(id,n=1){const s=dayNow(),q=DAYT[s.i%DAYT.length];if(s.done||q.id!==id)return;s.c+=n;if(s.c>=q.n){s.done=1;s.c=q.n;save.dayN=(save.dayN||0)+1;save.gems+=DAYG;store();
+    setTimeout(()=>{sfx('win');toast(`☀️ Zadatak za danas je gotov! +${DAYG} 💎`);say(`Bravo! Zadatak za danas je gotov. Dobila si ${DAYG} dragulja.`);if(mode==='ride')burst(P1.x,P1.y+2.5,P1.z,RAIN,40,6);if(mode==='stable')$('stGems').textContent=save.gems;},900);}
+  if(mode==='stable'||mode==='brush'||mode==='feed')dayBtn();}
+function dayOpen(){const s=dayNow(),q=DAYT[s.i%DAYT.length];dayBtn();if(s.done||daySaid===s.k||!save.made)return;daySaid=s.k;setTimeout(()=>{if(mode==='stable'){say(`Zadatak za danas: ${q.t}.`);$('bDay').classList.add('pop');}},3200);}
+$('bDay').onclick=()=>{const s=dayNow(),q=DAYT[s.i%DAYT.length];sfx('click');$('bDay').classList.remove('pop');const m=s.done?'Današnji zadatak je gotov. Sutra te čeka novi!':q.n>1?`Zadatak za danas: ${q.t}. Imaš ${s.c} od ${q.n}.`:`Zadatak za danas: ${q.t}.`;$('stMsg').textContent=m;say(m,true);};
+{const _s=stShow;stShow=function(g,q){_s(g,q);$('bDay').hidden=!!g;dayBtn();};}
+{const _f=finishCare;finishCare=function(k){_f(k);dayHit('care');};}
+{const _f=finishPlayer;finishPlayer=function(){_f();dayHit('race');};}
+{const _f=onWorldWin;onWorldWin=function(){_f();dayHit('castle');};}
+STICKERS.push({id:'dan1',e:'☀️',n:'Zadatak za danas',h:'Riješi dnevni zadatak',ok:()=>(save.dayN||0)>=1},{id:'dan7',e:'🌞',n:'Sunčana djevojčica',h:'Riješi 7 dnevnih zadataka',ok:()=>(save.dayN||0)>=7});
+
+/* --- postavke i brojač sličica u sekundi --- */
+const FPSK='leonin-jednorog-fps';let fpsOn=false,fpsT=0,fpsN=0,fpsW=0,fpsL=0;try{fpsOn=localStorage.getItem(FPSK)==='1';}catch(e){}
+function fpsLoop(now){if(!fpsOn){$('fps').hidden=true;return;}if(fpsL){const d=now-fpsL;fpsT+=d;fpsN++;fpsW=Math.max(fpsW,d);if(fpsT>=700){$('fps').hidden=false;$('fps').textContent=`${Math.round(fpsN*1000/fpsT)} FPS · najduže ${Math.round(fpsW)} ms · oštrina ${Math.round(RSC*100)} % · razina ${GFXON?PERF:0}`;fpsT=fpsN=fpsW=0;}}fpsL=now;requestAnimationFrame(fpsLoop);}
+function setFps(on){fpsOn=on;fpsL=fpsT=fpsN=fpsW=0;try{localStorage.setItem(FPSK,on?'1':'0');}catch(e){}requestAnimationFrame(fpsLoop);}if(fpsOn)requestAnimationFrame(fpsLoop);
+const cfgO=$('cfgO');function cfgDraw(){const on=(id,v,a,b)=>{const e=$(id);e.classList.toggle('ez',!!v);e.textContent=v?a:b;};on('cfVoice',voiceOn,'🔊 Glas','🔇 Glas');on('cfMus',MUS.on,'🎵 Glazba','🔇 Glazba');on('cfVib',vibOn,'📳 Vibracija','📴 Vibracija');on('cfFps',fpsOn,'⏱️ Brojač FPS-a','⏱️ Brojač FPS-a');$('cfVib').hidden=!vibCan();}
+document.querySelectorAll('.cfgBtn').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();audioInit();sfx('click');cfgDraw();cfgO.classList.add('on');}));
+const cfgClose=()=>{if(!cfgO.classList.contains('on'))return false;cfgO.classList.remove('on');return true;};
+$('cfVoice').onclick=()=>{toggleVoice();cfgDraw();};$('cfMus').onclick=()=>{setMus(!MUS.on);sfx('click');say(MUS.on?'Glazba je uključena.':'Glazba je isključena.',true);cfgDraw();};
+$('cfVib').onclick=()=>{setVib(!vibOn);buzz(30);say(vibOn?'Vibracija je uključena.':'Vibracija je isključena.',true);cfgDraw();};$('cfFps').onclick=()=>{setFps(!fpsOn);sfx('click');cfgDraw();};
+$('cfOk').onclick=()=>{sfx('click');cfgClose();};cfgO.addEventListener('click',e=>{if(e.target===cfgO)cfgClose();});
+['pointerdown','pointerup','touchstart','touchmove','touchend'].forEach(n=>cfgO.addEventListener(n,e=>e.stopPropagation()));
+addEventListener('keydown',e=>{if(!cfgO.classList.contains('on'))return;e.stopImmediatePropagation();if(e.code==='Escape'){e.preventDefault();cfgClose();}},true);
+setTimeout(()=>{const p=window.__prijenos;window.__prijenos=()=>cfgClose()||!!(p&&p());},0);
 
 boot();
 window.__g={get rig(){return rig;},get S(){return S;},get world(){return world;},topAt:(x,z)=>topAt(x,z),terrainAt:(x,z)=>terrainAt(x,z),get perf(){return PERF;},get pm(){return perfMon;},setPerf(n){PERF=n;applyPerf();},setMode:m=>mode=m,mount:()=>mountLeona(),fx:(s,t,r)=>fxTune(s,t,r),get bloom(){return bloom;},get composer(){return composer;},get leona(){return leona;},get camera(){return camera;},api:null,P,get mode(){return mode;},startRide,startRace,get gems(){return gems;},get foals(){return foals;},save,enterStable,get rideState(){return rideState;},get race(){return race;},get WD(){return WD;},get arches(){return arches;},get bones(){return bones;},dog,say,get voiceOn(){return voiceOn;},get hrVoice(){return hrVoice;},startDuoRace,startDuoRide,get duo(){return duo;},C1,C2,duoStep(n,a,b){for(let i=0;i<n;i++){time+=1/30;stateT+=1/30;updateSweepers(1/30);if(!duo||mode!=='ride')return;updateDuo(1/30,[Object.assign({},NOINP,a||{}),Object.assign({},NOINP,b||{})]);}},step(n,inp){for(let i=0;i<n;i++)update(1/30,Object.assign({},NOINP,inp||{}));},bunny:c=>makeBunny(c),bird:c=>makeBird(c),duck:(s,c)=>makeDuck(s,c),scene};
