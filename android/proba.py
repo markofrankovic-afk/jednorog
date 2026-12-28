@@ -45,7 +45,7 @@ else:
     ev("(()=>{const c=document.getElementById('c'),r=c.getBoundingClientRect();const o={clientX:r.left+r.width*.14,clientY:r.top+r.height*.72,bubbles:true};c.dispatchEvent(new PointerEvent('pointerdown',o));c.dispatchEvent(new PointerEvent('pointerup',o))})()");time.sleep(4);T('u igri',ev(scr));shot('igra')
     step('brzina',lambda:ev(fps))
 for i in range(5):
-    back(2.6);T('natrag %d'%(i+1),str(ev(scr))+' '+(sh('dumpsys activity activities | grep -m1 topResumedActivity') or '?')[-60:])
+    back(1.2);T('natrag %d'%(i+1),str(ev(scr))+' '+(sh('dumpsys activity activities | grep -m1 topResumedActivity') or '?')[-60:])
 shot('nakon-natrag')
 sh('input keyevent HOME');time.sleep(2);T('u pozadini',ev("document.hidden+' '+document.visibilityState"))
 sh('am start -n '+P+'/hr.mfdigital.'+D+'.MainActivity');time.sleep(3);T('povratak',ev("document.hidden+' '+__J_()" if 0 else "''+document.hidden"));shot('povratak')
