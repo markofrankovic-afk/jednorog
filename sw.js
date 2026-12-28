@@ -1,4 +1,4 @@
-const CACHE='jednorog-00077726';
+const CACHE='jednorog-35f2f91f';
 const CORE=['./','index.html','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
 const ASSETS=[];
 /* jezgra mora uspjeti; slike i glazba dohvaćaju se jedna po jedna pa jedan neuspjeh ne ruši instalaciju */
