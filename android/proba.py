@@ -5,7 +5,7 @@ def shot(n):
     N[0]+=1;open(f'{O}/{N[0]:02d}-{n}.png','wb').write(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)
 def con():
     pid=sh('pidof '+P);subprocess.run(['adb','forward','tcp:9333','localabstract:webview_devtools_remote_'+pid],check=True)
-    t=json.load(urllib.request.urlopen('http://127.0.0.1:9333/json'));return websocket.create_connection([x for x in t if x['type']=='page'][0]['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
+    t=json.load(urllib.request.urlopen('http://127.0.0.1:9333/json'));return websocket.create_connection([x for x in t if x['type']=='page'][0]['webSocketDebuggerUrl'],suppress_origin=True,timeout=240)
 W=con();I=[0]
 def ev(s):
     I[0]+=1;W.send(json.dumps({'id':I[0],'method':'Runtime.evaluate','params':{'expression':s,'awaitPromise':True,'returnByValue':True,'userGesture':True}}))
@@ -36,7 +36,7 @@ if D=='jednorog':
     def slika():
         ev("(()=>{const c=document.createElement('canvas');c.width=1280;c.height=800;const x=c.getContext('2d');for(let i=0;i<400;i++){x.fillStyle='hsl('+i*7+',80%,60%)';x.fillRect(i*37%1280,i*53%800,90,60)}const a=document.createElement('a');a.href=c.toDataURL('image/jpeg',.9);a.download='jednorog.jpg';document.body.appendChild(a);a.click();return a.href.length})()");time.sleep(4);return sh('find /sdcard/Pictures -type f | head')
     step('slika u Galeriji',slika)
-    ev("document.getElementById('bRide').disabled=false;document.getElementById('bRide').onclick()");time.sleep(14);T('jahanje',ev(scr));shot('jahanje');step('brzina jahanja',lambda:ev(fps))
+    T('pokretanje jahanja ms',ev("(()=>{const t=performance.now();document.getElementById('bRide').disabled=false;document.getElementById('bRide').onclick();return Math.round(performance.now()-t)})()"));time.sleep(14);T('jahanje',ev(scr));shot('jahanje');step('brzina jahanja',lambda:ev(fps))
 else:
     ev("document.getElementById('bPlay').click()");time.sleep(3);T('nakon Igraj',ev(scr));shot('karta')
     ev("(document.querySelector('#sStory.on #stGo')||{click(){}}).click()");time.sleep(2);shot('karta2');T('zaslon',ev(scr))
@@ -46,6 +46,7 @@ else:
     step('brzina',lambda:ev(fps))
 for i in range(5):
     back(1.2);T('natrag %d'%(i+1),str(ev(scr))+' '+(sh('dumpsys activity activities | grep -m1 topResumedActivity') or '?')[-60:])
+sh('input keyevent BACK; sleep 0.5; input keyevent BACK');time.sleep(6);T('dva brza natrag',ev(scr))
 shot('nakon-natrag')
 sh('input keyevent HOME');time.sleep(2);T('u pozadini',ev("document.hidden+' '+document.visibilityState"))
 sh('am start -n '+P+'/hr.mfdigital.'+D+'.MainActivity');time.sleep(3);T('povratak',ev("document.hidden+' '+__J_()" if 0 else "''+document.hidden"));shot('povratak')
@@ -58,4 +59,4 @@ for i in range(4):
 shot('glas');T('poruka o glasu',sh('dumpsys window | grep mCurrentFocus'))
 T('na internet iz igre',ev("fetch('https://github.com/',{mode:'no-cors'}).then(r=>'PROŠLO '+r.type,e=>'ne može')"))
 sh('am force-stop '+P);sh('am start -W -n '+P+'/hr.mfdigital.'+D+'.MainActivity');time.sleep(15)
-sh('input keyevent BACK');time.sleep(.8);shot('izlaz-poruka');sh('input keyevent BACK');time.sleep(2);T('izlaz s naslova',(sh('dumpsys activity activities | grep -m1 topResumedActivity') or '?')[-80:])
+sh('input keyevent BACK');time.sleep(.8);shot('izlaz-poruka');time.sleep(5);sh('input keyevent BACK; sleep 0.5; input keyevent BACK');time.sleep(5);T('izlaz s naslova',(sh('dumpsys activity activities | grep -m1 topResumedActivity') or '?')[-80:])
